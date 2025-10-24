@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🐰 Bunny Weather & Calendar</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family: "Baloo 2", cursive;
+      }
+      body {
+        background: linear-gradient(160deg, #ffd1dc, #ffcdb2);
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .app-container {
+        background: rgba(255, 255, 255, 0.85);
+        border-radius: 30px;
+        padding: 30px;
+        width: 320px;
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        text-align: center;
+        position: relative;
+      }
+      .clock {
+        font-size: 2.2rem;
+        color: #ff7f91;
+        margin-bottom: 15px;
+      }
+      .date {
+        font-size: 1.2rem;
+        color: #ff6f61;
+        margin-bottom: 20px;
+      }
+      .weather {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+      .weather img {
+        width: 60px;
+        animation: bounce 2s infinite;
+      }
+      @keyframes bounce {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-10px);
+        }
+      }
+      .calendar {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 5px;
+        margin-bottom: 20px;
+      }
+      .day {
+        background: #ffd1dc;
+        border-radius: 8px;
+        padding: 8px;
+        font-size: 0.9rem;
+        color: #fff;
+        cursor: pointer;
+        transition: transform 0.2s;
+      }
+      .day:hover {
+        transform: scale(1.2);
+      }
+      .bunny {
+        position: absolute;
+        bottom: -20px;
+        right: -20px;
+        width: 100px;
+        animation: hop 3s infinite;
+      }
+      @keyframes hop {
+        0%,
+        100% {
+          transform: translateY(0) rotate(0deg);
+        }
+        50% {
+          transform: translateY(-15px) rotate(-10deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="clock" id="clock">12:00:00</div>
+      <div class="date" id="date">Sunday, Jan 1, 2025</div>
+
+      <div class="weather">
+        <img src="/img/sunny.png" alt="Weather Icon" id="weatherIcon" />
+        <div id="temperature">25°C</div>
+      </div>
+
+      <div class="calendar" id="calendar"></div>
+      <img src="/img/bunny.png" alt="Cute Bunny" class="bunny" />
+    </div>
+
+    <script>
+      // Clock and Date
+      function updateClock() {
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, "0");
+        const minutes = String(now.getMinutes()).padStart(2, "0");
+        const seconds = String(now.getSeconds()).padStart(2, "0");
+        document.getElementById(
+          "clock"
+        ).textContent = `${hours}:${minutes}:${seconds}`;
+
+        const options = {
+          weekday: "long",
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        };
+        document.getElementById("date").textContent = now.toLocaleDateString(
+          "en-US",
+          options
+        );
+      }
+      setInterval(updateClock, 1000);
+      updateClock();
+
+      // Calendar
+      function generateCalendar() {
+        const calendar = document.getElementById("calendar");
+        calendar.innerHTML = "";
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        for (let i = 0; i < firstDay; i++)
+          calendar.appendChild(document.createElement("div"));
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dayEl = document.createElement("div");
+          dayEl.className = "day";
+          dayEl.textContent = day;
+          calendar.appendChild(dayEl);
+        }
+      }
+      generateCalendar();
+
+      // Weather Integration with Open-Meteo
+      const weatherIcon = document.getElementById("weatherIcon");
+      const tempEl = document.getElementById("temperature");
+      let lat = -33.9249; // default: Cape Town
+      let lon = 18.4241;
+
+      async function fetchWeather(lat, lon) {
+        try {
+          const res = await fetch(
+            `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`
+          );
+          const data = await res.json();
+          const temp = Math.round(data.current_weather.temperature) + "°C";
+          const weatherCode = data.current_weather.weathercode;
+
+          let icon = "/img/sunny.png";
+          if ([1, 2, 3].includes(weatherCode)) icon = "/img/cloudy.png";
+          else if ([61, 63, 65].includes(weatherCode)) icon = "/img/rain.png";
+          else if ([71, 73, 75].includes(weatherCode)) icon = "/img/snow.png";
+          else if ([95, 96, 99].includes(weatherCode)) icon = "/img/storm.png";
+
+          weatherIcon.src = icon;
+          tempEl.textContent = temp;
+        } catch (err) {
+          console.error("Weather API error:", err);
+          weatherIcon.src = "/img/sunny.png";
+          tempEl.textContent = "N/A";
+        }
+      }
+
+      // Detect user location if possible
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            lat = position.coords.latitude;
+            lon = position.coords.longitude;
+            fetchWeather(lat, lon);
+          },
+          () => {
+            fetchWeather(lat, lon);
+          }
+        ); // fallback to default
+      } else {
+        fetchWeather(lat, lon);
+      }
+
+      // Refresh weather every 10 minutes
+      setInterval(() => fetchWeather(lat, lon), 10 * 60 * 1000);
+    </script>
+  </body>
+</html>
